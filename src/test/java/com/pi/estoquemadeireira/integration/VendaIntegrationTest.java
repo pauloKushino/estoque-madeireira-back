@@ -228,11 +228,36 @@ class VendaIntegrationTest {
 
         mockMvc.perform(get("/vendas"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.clienteId == %d)]".formatted(cliente.getId())).exists());
+                .andExpect(jsonPath("$.content[?(@.clienteId == %d)]".formatted(cliente.getId())).exists())
+                .andExpect(jsonPath("$.page.size").value(10))
+                .andExpect(jsonPath("$.page.totalElements").isNumber());
 
         mockMvc.perform(get("/vendas/{id}", 999_999))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Venda nao encontrada: id 999999"));
+    }
+
+    @Test
+    @DisplayName("GET /vendas sem sort traz as vendas mais recentes primeiro")
+    void listarVendasMaisRecentesPrimeiro() throws Exception {
+        long primeira = criarVendaSimples();
+        long segunda = criarVendaSimples();
+
+        mockMvc.perform(get("/vendas").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.content[0].id").value(segunda))
+                .andExpect(jsonPath("$.content[1].id").value(primeira))
+                .andExpect(jsonPath("$.page.size").value(2));
+    }
+
+    private long criarVendaSimples() throws Exception {
+        MvcResult result = mockMvc.perform(post("/vendas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(vendaJson(cliente.getId(), tabua.getId(), "1", ripa.getId(), "1")))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.id")).longValue();
     }
 
     @Test
