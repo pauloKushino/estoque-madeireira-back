@@ -72,7 +72,7 @@ Exemplo: `user` tentando excluir um produto recebe 403.
 curl.exe -s -o NUL -w "%{http_code}" -X DELETE http://localhost:8080/produtos/1 -H "Authorization: Bearer <TOKEN_DO_USER>"
 ```
 
-Variáveis de ambiente: `JWT_SECRET` (mínimo de 32 caracteres; **obrigatório definir em produção**) e `JWT_EXPIRACAO_MINUTOS` (padrão 120).
+Variáveis de ambiente: `JWT_SECRET` (mínimo de 32 caracteres; **obrigatório definir em produção**) e `JWT_EXPIRACAO_MINUTOS` (padrão 120) e `CORS_ORIGINS` (URLs do front liberadas, separadas por vírgula; padrão `http://localhost:4200`).
 
 ## Testes
 
@@ -117,7 +117,8 @@ Filtros: `GET /produtos?nome=...` e `GET /clientes?nome=...`
 
 ```
 src/main/java/com/pi/estoquemadeireira/
-├── config/       (CORS, OpenAPI)
+├── config/       (OpenAPI)
+├── security/     (Spring Security: JWT, CORS, rotas públicas)
 ├── controller/   (REST + anotações Swagger)
 ├── service/      (regras de negócio, @Transactional, logs SLF4J)
 ├── repository/   (Spring Data JPA)
