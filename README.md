@@ -107,6 +107,31 @@ Para publicar a API, configure o secret `RAILWAY_TOKEN` e a variável de reposit
 
 Filtros: `GET /produtos?nome=...` e `GET /clientes?nome=...`
 
+### Paginação
+
+`GET /produtos`, `GET /clientes` e `GET /vendas` devolvem uma página. Parâmetros opcionais (podem ser combinados com `?nome=`):
+
+| Parâmetro | Exemplo | Padrão |
+|---|---|---|
+| `page` | `page=0` (começa em 0) | `0` |
+| `size` | `size=20` (máximo 100) | `10` |
+| `sort` | `sort=precoUnitario,desc` (nome do campo + `asc`/`desc`) | produtos e clientes: `nome`; vendas: `dataVenda,desc` |
+
+```bash
+curl "http://localhost:8080/produtos?nome=pinus&page=0&size=5&sort=precoUnitario,desc" -H "Authorization: Bearer $TOKEN"
+```
+
+Formato da resposta:
+
+```json
+{
+  "content": [ { "id": 1, "nome": "Tabua de Pinus 25cm", "...": "..." } ],
+  "page": { "size": 5, "number": 0, "totalElements": 12, "totalPages": 3 }
+}
+```
+
+Um `sort` com campo inexistente (ex.: `sort=preco`) retorna **400**.
+
 ## Regras de negócio
 
 - Toda venda valida o estoque de **todos** os itens antes de persistir; se algum produto não tiver quantidade suficiente, a venda inteira é rejeitada (HTTP 422) e nada é debitado.
