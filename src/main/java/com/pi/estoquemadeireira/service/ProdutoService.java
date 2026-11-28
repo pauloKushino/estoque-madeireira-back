@@ -9,10 +9,10 @@ import com.pi.estoquemadeireira.repository.ProdutoRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
 
 @Service
 public class ProdutoService {
@@ -26,13 +26,12 @@ public class ProdutoService {
     }
 
     @Transactional(readOnly = true)
-    public List<ProdutoResponseDTO> listar(String nome) {
-        List<Produto> produtos = (nome == null || nome.isBlank())
-                ? produtoRepository.findAll()
-                : produtoRepository.findByNomeContainingIgnoreCase(nome);
-        return produtos.stream()
-                .map(ProdutoMapper::toResponse)
-                .toList();
+    public Page<ProdutoResponseDTO> listar(String nome, Pageable pageable) {
+        Page<Produto> produtos = (nome == null || nome.isBlank())
+                ? produtoRepository.findAll(pageable)
+                : produtoRepository.findByNomeContainingIgnoreCase(nome, pageable);
+        // map converte cada entidade em DTO mantendo os dados da pagina (total, numero, tamanho)
+        return produtos.map(ProdutoMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
