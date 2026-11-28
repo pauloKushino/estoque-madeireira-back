@@ -6,8 +6,10 @@ import com.pi.estoquemadeireira.dto.ProdutoMapper;
 import com.pi.estoquemadeireira.dto.ProdutoRequestDTO;
 import com.pi.estoquemadeireira.dto.ProdutoResponseDTO;
 import com.pi.estoquemadeireira.entity.Produto;
+import com.pi.estoquemadeireira.exception.ExclusaoNaoPermitidaException;
 import com.pi.estoquemadeireira.exception.ImagemMuitoGrandeException;
 import com.pi.estoquemadeireira.repository.ProdutoRepository;
+import com.pi.estoquemadeireira.repository.VendaRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,10 +37,13 @@ public class ProdutoService {
     private static final byte[] ASSINATURA_JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
 
     private final ProdutoRepository produtoRepository;
+    private final VendaRepository vendaRepository;
     private final ImagemStorageService imagemStorage;
 
-    public ProdutoService(ProdutoRepository produtoRepository, ImagemStorageService imagemStorage) {
+    public ProdutoService(ProdutoRepository produtoRepository, VendaRepository vendaRepository,
+                          ImagemStorageService imagemStorage) {
         this.produtoRepository = produtoRepository;
+        this.vendaRepository = vendaRepository;
         this.imagemStorage = imagemStorage;
     }
 
@@ -86,6 +91,12 @@ public class ProdutoService {
     @Transactional
     public void excluir(Long id) {
         Produto produto = buscarEntidade(id);
+        // Regra: produto que ja aparece em vendas nao pode ser excluido (protege o historico)
+        long vendas = vendaRepository.countDistinctByItensProdutoId(id);
+        if (vendas > 0) {
+            throw new ExclusaoNaoPermitidaException(
+                    "Produto nao pode ser excluido: ele aparece em " + vendas + " venda(s).");
+        }
         produtoRepository.delete(produto);
         log.info("Produto excluido: id={}", id);
     }

@@ -5,6 +5,7 @@ import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
@@ -31,6 +32,24 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleEstoqueInsuficiente(EstoqueInsuficienteException ex,
                                                               HttpServletRequest request) {
         return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request);
+    }
+
+    // Exclusao de produto/cliente que tem vendas ligadas: regra de negocio, devolve a mensagem clara
+    @ExceptionHandler(ExclusaoNaoPermitidaException.class)
+    public ResponseEntity<ApiError> handleExclusaoNaoPermitida(ExclusaoNaoPermitidaException ex,
+                                                               HttpServletRequest request) {
+        return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
+    // Rede de seguranca: qualquer chave estrangeira/unique que o banco recusar vira 409, e nao 500.
+    // A mensagem tecnica do banco vai so para o log, para nao expor detalhes do schema.
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> handleDataIntegrity(DataIntegrityViolationException ex,
+                                                        HttpServletRequest request) {
+        log.warn("Violacao de integridade no endpoint {} {}: {}", request.getMethod(),
+                request.getRequestURI(), ex.getMostSpecificCause().getMessage());
+        return buildResponse(HttpStatus.CONFLICT,
+                "Operacao nao permitida: o registro esta ligado a outros dados do sistema.", request);
     }
 
     @ExceptionHandler(EntityNotFoundException.class)
