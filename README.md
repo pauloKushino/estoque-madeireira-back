@@ -107,6 +107,28 @@ Para publicar a API, configure o secret `RAILWAY_TOKEN` e a variável de reposit
 
 Filtros: `GET /produtos?nome=...` e `GET /clientes?nome=...`
 
+### Imagem do produto
+
+| Rota | Quem | O que faz |
+|---|---|---|
+| `POST /produtos/{id}/imagem` | só ADMIN | Envia (ou troca) a imagem. `multipart/form-data` com o arquivo no campo **`arquivo`** |
+| `GET /produtos/{id}/imagem` | qualquer usuário logado | Devolve o arquivo (`image/png` ou `image/jpeg`) |
+
+Regras: só **JPG e PNG** (o formato é conferido pelo conteúdo do arquivo, não pelo nome) e no máximo **2 MB**.
+
+| Situação | Resposta |
+|---|---|
+| Imagem salva | **200** com o produto atualizado (campo `imagem` com o nome do arquivo) |
+| Sem arquivo, não é multipart ou formato inválido | **400** |
+| Arquivo maior que 2 MB | **413** |
+| Produto inexistente, ou `GET` de produto sem imagem | **404** |
+
+```bash
+curl.exe -X POST http://localhost:8080/produtos/1/imagem -H "Authorization: Bearer $TOKEN" -F "arquivo=@foto.png"
+```
+
+O arquivo fica na pasta definida por `UPLOAD_DIR` e o banco guarda só o nome gerado (`<uuid>.png`). Trocar a imagem apaga o arquivo antigo.
+
 ### Paginação
 
 `GET /produtos`, `GET /clientes` e `GET /vendas` devolvem uma página. Parâmetros opcionais (podem ser combinados com `?nome=`):

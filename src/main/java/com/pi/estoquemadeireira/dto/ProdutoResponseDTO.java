@@ -10,6 +10,7 @@ public record ProdutoResponseDTO(
         UnidadeMedida unidadeMedida,
         BigDecimal quantidadeEstoque,
         BigDecimal precoUnitario,
-        BigDecimal estoqueMinimo
+        BigDecimal estoqueMinimo,
+        String imagem // nome do arquivo; nulo se o produto nao tem imagem (a foto vem de GET /produtos/{id}/imagem)
 ) {
 }

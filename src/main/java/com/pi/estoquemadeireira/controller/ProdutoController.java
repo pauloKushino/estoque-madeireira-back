@@ -1,6 +1,7 @@
 package com.pi.estoquemadeireira.controller;
 
 import com.pi.estoquemadeireira.dto.EstoqueResponseDTO;
+import com.pi.estoquemadeireira.dto.ImagemProdutoDTO;
 import com.pi.estoquemadeireira.dto.ProdutoRequestDTO;
 import com.pi.estoquemadeireira.dto.ProdutoResponseDTO;
 import com.pi.estoquemadeireira.service.ProdutoService;
@@ -13,6 +14,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/produtos")
@@ -71,6 +74,31 @@ public class ProdutoController {
     @ApiResponse(responseCode = "404", description = "Produto nao encontrado")
     public ProdutoResponseDTO atualizar(@PathVariable Long id, @Valid @RequestBody ProdutoRequestDTO dto) {
         return produtoService.atualizar(id, dto);
+    }
+
+    // Aceita multipart/form-data: o arquivo vai no campo "arquivo" (o nome do campo e escolha nossa;
+    // o front precisa usar o mesmo: formData.append('arquivo', file))
+    @PostMapping("/{id}/imagem")
+    @Operation(summary = "Envia (ou troca) a imagem do produto",
+            description = "Multipart com o campo 'arquivo'. Aceita JPG e PNG de ate 2 MB. So ADMIN.")
+    @ApiResponse(responseCode = "200", description = "Imagem salva; devolve o produto atualizado")
+    @ApiResponse(responseCode = "400", description = "Arquivo ausente ou formato diferente de JPG/PNG")
+    @ApiResponse(responseCode = "404", description = "Produto nao encontrado")
+    @ApiResponse(responseCode = "413", description = "Arquivo maior que 2 MB")
+    public ProdutoResponseDTO enviarImagem(@PathVariable Long id,
+                                           @RequestParam("arquivo") MultipartFile arquivo) {
+        return produtoService.salvarImagem(id, arquivo);
+    }
+
+    @GetMapping("/{id}/imagem")
+    @Operation(summary = "Baixa a imagem do produto",
+            description = "Devolve o arquivo (image/png ou image/jpeg). Exige token, como as demais consultas.")
+    @ApiResponse(responseCode = "404", description = "Produto nao encontrado ou sem imagem")
+    public ResponseEntity<byte[]> buscarImagem(@PathVariable Long id) {
+        ImagemProdutoDTO imagem = produtoService.buscarImagem(id);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(imagem.contentType()))
+                .body(imagem.conteudo());
     }
 
     @DeleteMapping("/{id}")
