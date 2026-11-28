@@ -60,6 +60,8 @@ public class SecurityConfig {
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         // Para onde o Spring encaminha os erros; fechado, todo erro viraria 401
                         .requestMatchers("/error").permitAll()
+                        // Health check: monitoramento/deploy consulta sem token (so GET)
+                        .requestMatchers(HttpMethod.GET, "/health").permitAll()
 
                         // ---- so ADMIN: cadastrar, editar e excluir produtos e clientes (PIC-15) ----
                         .requestMatchers(HttpMethod.POST, "/produtos/**", "/clientes/**").hasRole("ADMIN")
