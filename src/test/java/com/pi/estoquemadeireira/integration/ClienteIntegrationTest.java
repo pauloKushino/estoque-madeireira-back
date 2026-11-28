@@ -154,6 +154,48 @@ class ClienteIntegrationTest {
     }
 
     @Test
+    @DisplayName("GET /clientes sem page, size e sort usa 10 por pagina, pagina 0 e ordem por nome (PIC-24)")
+    void listarPaginaPadrao() throws Exception {
+        salvarCliente("Padrao Serraria Z");
+        salvarCliente("Padrao Serraria A");
+
+        // So o filtro: o resto vem do @PageableDefault(size = 10, sort = "nome")
+        mockMvc.perform(get("/clientes").param("nome", "padrao serraria"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.size").value(10))
+                .andExpect(jsonPath("$.page.number").value(0))
+                .andExpect(jsonPath("$.page.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].nome").value("Padrao Serraria A"))
+                .andExpect(jsonPath("$.content[1].nome").value("Padrao Serraria Z"));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("USER tambem lista clientes com paginacao: GET /clientes?page=&size= devolve 200 (PIC-24)")
+    void userListaClientesPaginado() throws Exception {
+        salvarCliente("Usuario Comum Lista A");
+        salvarCliente("Usuario Comum Lista B");
+
+        mockMvc.perform(get("/clientes").param("nome", "usuario comum lista")
+                        .param("page", "1").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].nome").value("Usuario Comum Lista B"))
+                .andExpect(jsonPath("$.page.number").value(1))
+                .andExpect(jsonPath("$.page.totalElements").value(2));
+    }
+
+    @Test
+    @DisplayName("GET /clientes?sort=campoQueNaoExiste retorna 400 com mensagem clara (PIC-24)")
+    void listarComOrdenacaoInvalida() throws Exception {
+        mockMvc.perform(get("/clientes").param("sort", "razaoSocial"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Campo de ordenacao invalido: 'razaoSocial'"))
+                .andExpect(jsonPath("$.path").value("/clientes"));
+    }
+
+    @Test
     @DisplayName("PUT /clientes/{id} atualiza o registro no banco")
     void atualizarCliente() throws Exception {
         Cliente cliente = salvarCliente("Nome Antigo");

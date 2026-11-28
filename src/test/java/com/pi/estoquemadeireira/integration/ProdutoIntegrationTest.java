@@ -190,8 +190,43 @@ class ProdutoIntegrationTest {
         mockMvc.perform(get("/produtos").param("sort", "preco,desc"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message", containsString("preco")))
+                .andExpect(jsonPath("$.message").value("Campo de ordenacao invalido: 'preco'"))
                 .andExpect(jsonPath("$.path").value("/produtos"));
+    }
+
+    @Test
+    @DisplayName("GET /produtos com page alem da ultima devolve content vazio e o total correto (PIC-24)")
+    void listarPaginaAlemDaUltima() throws Exception {
+        salvarProduto("Alem Ultima Tabua A", "1", "1.00");
+        salvarProduto("Alem Ultima Tabua B", "1", "1.00");
+
+        // 2 produtos com size=2 cabem na pagina 0; a pagina 5 nao tem nada
+        mockMvc.perform(get("/produtos").param("nome", "alem ultima tabua")
+                        .param("page", "5").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(0)))
+                .andExpect(jsonPath("$.page.number").value(5))
+                .andExpect(jsonPath("$.page.totalElements").value(2))
+                .andExpect(jsonPath("$.page.totalPages").value(1));
+    }
+
+    @Test
+    @DisplayName("GET /produtos devolve so content + page, sem os campos internos do Spring (PIC-24)")
+    void listarFormatoEstavelDoJson() throws Exception {
+        // serialization-mode: via-dto. Se alguem trocar a config, o JSON volta a ter
+        // pageable, sort, totalElements na raiz etc., e o front quebra
+        mockMvc.perform(get("/produtos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.page.size").isNumber())
+                .andExpect(jsonPath("$.page.number").isNumber())
+                .andExpect(jsonPath("$.page.totalElements").isNumber())
+                .andExpect(jsonPath("$.page.totalPages").isNumber())
+                .andExpect(jsonPath("$.pageable").doesNotExist())
+                .andExpect(jsonPath("$.totalElements").doesNotExist())
+                .andExpect(jsonPath("$.totalPages").doesNotExist())
+                .andExpect(jsonPath("$.last").doesNotExist())
+                .andExpect(jsonPath("$.sort").doesNotExist());
     }
 
     @Test
