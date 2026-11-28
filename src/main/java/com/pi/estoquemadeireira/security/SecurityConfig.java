@@ -53,13 +53,13 @@ public class SecurityConfig {
                 // As regras sao lidas de cima para baixo: vale a PRIMEIRA que combinar com a requisicao.
                 // Sem token -> 401 (Unauthorized). Com token, mas sem o perfil exigido -> 403 (Forbidden).
                 .authorizeHttpRequests(auth -> auth
-                        // ---- publicas ----
-                        .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
+                        // ---- publicas (PIC-16) ----
+                        .requestMatchers(HttpMethod.POST, "/auth/login").permitAll() // ainda nao ha token
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // preflight do navegador
-                        // Publico provisorio para o Swagger e as paginas de erro continuarem
-                        // funcionando; PIC-16 (Erick) revisa as rotas publicas
-                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/error")
-                        .permitAll()
+                        // Documentacao Swagger: pagina, arquivos dela e o JSON da API
+                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        // Para onde o Spring encaminha os erros; fechado, todo erro viraria 401
+                        .requestMatchers("/error").permitAll()
 
                         // ---- so ADMIN: cadastrar, editar e excluir produtos e clientes (PIC-15) ----
                         .requestMatchers(HttpMethod.POST, "/produtos/**", "/clientes/**").hasRole("ADMIN")
