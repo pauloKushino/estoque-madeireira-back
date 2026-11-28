@@ -1,3 +1,4 @@
+
 package com.pi.estoquemadeireira.security;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
@@ -56,8 +57,15 @@ public class SecurityConfig {
                         // ---- publicas (PIC-16) ----
                         .requestMatchers(HttpMethod.POST, "/auth/login").permitAll() // ainda nao ha token
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // preflight do navegador
+
                         // Documentacao Swagger: pagina, arquivos dela e o JSON da API
-                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers(
+                                "/swagger-ui.html",
+                                "/swagger-ui/**",
+                                "/v3/api-docs",
+                                "/v3/api-docs/**"
+                        ).permitAll()
+
                         // Para onde o Spring encaminha os erros; fechado, todo erro viraria 401
                         .requestMatchers("/error").permitAll()
                         // Health check: monitoramento/deploy consulta sem token (so GET)
@@ -69,7 +77,6 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/produtos/**", "/clientes/**").hasRole("ADMIN")
 
                         // ---- qualquer usuario logado (ADMIN ou USER) ----
-                        // Consultas de produtos, clientes, vendas e CEP, POST /vendas e GET /auth/me
                         .anyRequest().authenticated()
                 )
                 // Valida o "Authorization: Bearer <token>" em toda requisicao que o enviar
@@ -89,6 +96,7 @@ public class SecurityConfig {
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config); // vale para todas as rotas
+
         return source;
     }
 
@@ -96,10 +104,12 @@ public class SecurityConfig {
     @Bean
     public SecretKey jwtSecretKey(@Value("${app.jwt.secret}") String segredo) {
         byte[] bytes = segredo.getBytes(StandardCharsets.UTF_8);
+
         if (bytes.length < TAMANHO_MINIMO_SEGREDO) {
             throw new IllegalStateException(
                     "app.jwt.secret (JWT_SECRET) precisa ter pelo menos 32 caracteres.");
         }
+
         return new SecretKeySpec(bytes, "HmacSHA256");
     }
 
@@ -112,7 +122,9 @@ public class SecurityConfig {
     // Confere a assinatura e a validade do token que chega no header Authorization
     @Bean
     public JwtDecoder jwtDecoder(SecretKey jwtSecretKey) {
-        return NimbusJwtDecoder.withSecretKey(jwtSecretKey).macAlgorithm(MacAlgorithm.HS256).build();
+        return NimbusJwtDecoder.withSecretKey(jwtSecretKey)
+                .macAlgorithm(MacAlgorithm.HS256)
+                .build();
     }
 
     // Transforma a claim "roles" do token em ROLE_ADMIN / ROLE_USER
@@ -124,6 +136,7 @@ public class SecurityConfig {
 
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(authorities);
+
         return converter;
     }
 
@@ -134,14 +147,12 @@ public class SecurityConfig {
     }
 
     // Quem confere usuario e senha no login (usado pelo AuthService).
-    // O DaoAuthenticationProvider busca o usuario pelo UsuarioDetailsService e compara a senha com BCrypt.
-    // Bonus: ele tambem roda o BCrypt quando o usuario NAO existe, entao a resposta demora o mesmo tempo
-    // nos dois casos e ninguem descobre quais usernames existem medindo o tempo (timing attack).
     @Bean
     public AuthenticationManager authenticationManager(UserDetailsService userDetailsService,
                                                        PasswordEncoder passwordEncoder) {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder);
+
         return new ProviderManager(provider);
     }
 }
