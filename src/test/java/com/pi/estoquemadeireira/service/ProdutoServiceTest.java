@@ -5,7 +5,9 @@ import com.pi.estoquemadeireira.dto.ProdutoRequestDTO;
 import com.pi.estoquemadeireira.dto.ProdutoResponseDTO;
 import com.pi.estoquemadeireira.entity.Produto;
 import com.pi.estoquemadeireira.entity.UnidadeMedida;
+import com.pi.estoquemadeireira.exception.ExclusaoNaoPermitidaException;
 import com.pi.estoquemadeireira.repository.ProdutoRepository;
+import com.pi.estoquemadeireira.repository.VendaRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,6 +38,9 @@ class ProdutoServiceTest {
 
     @Mock
     private ProdutoRepository produtoRepository;
+
+    @Mock
+    private VendaRepository vendaRepository;
 
     @InjectMocks
     private ProdutoService produtoService;
@@ -182,6 +187,8 @@ class ProdutoServiceTest {
         Produto existente = produto(1L, "Tabua", "10");
         when(produtoRepository.findById(1L)).thenReturn(Optional.of(existente));
 
+        when(vendaRepository.countDistinctByItensProdutoId(1L)).thenReturn(0L);
+
         produtoService.excluir(1L);
 
         verify(produtoRepository).delete(existente);
@@ -194,6 +201,19 @@ class ProdutoServiceTest {
 
         assertThatThrownBy(() -> produtoService.excluir(1L))
                 .isInstanceOf(EntityNotFoundException.class);
+
+        verify(produtoRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("excluir produto que aparece em vendas lanca excecao de negocio e nao remove")
+    void excluirComVendas() {
+        when(produtoRepository.findById(1L)).thenReturn(Optional.of(produto(1L, "Tabua", "10")));
+        when(vendaRepository.countDistinctByItensProdutoId(1L)).thenReturn(2L);
+
+        assertThatThrownBy(() -> produtoService.excluir(1L))
+                .isInstanceOf(ExclusaoNaoPermitidaException.class)
+                .hasMessage("Produto nao pode ser excluido: ele aparece em 2 venda(s).");
 
         verify(produtoRepository, never()).delete(any());
     }

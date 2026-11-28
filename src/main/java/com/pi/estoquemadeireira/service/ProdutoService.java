@@ -5,7 +5,9 @@ import com.pi.estoquemadeireira.dto.ProdutoMapper;
 import com.pi.estoquemadeireira.dto.ProdutoRequestDTO;
 import com.pi.estoquemadeireira.dto.ProdutoResponseDTO;
 import com.pi.estoquemadeireira.entity.Produto;
+import com.pi.estoquemadeireira.exception.ExclusaoNaoPermitidaException;
 import com.pi.estoquemadeireira.repository.ProdutoRepository;
+import com.pi.estoquemadeireira.repository.VendaRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,9 +22,11 @@ public class ProdutoService {
     private static final Logger log = LoggerFactory.getLogger(ProdutoService.class);
 
     private final ProdutoRepository produtoRepository;
+    private final VendaRepository vendaRepository;
 
-    public ProdutoService(ProdutoRepository produtoRepository) {
+    public ProdutoService(ProdutoRepository produtoRepository, VendaRepository vendaRepository) {
         this.produtoRepository = produtoRepository;
+        this.vendaRepository = vendaRepository;
     }
 
     @Transactional(readOnly = true)
@@ -69,6 +73,12 @@ public class ProdutoService {
     @Transactional
     public void excluir(Long id) {
         Produto produto = buscarEntidade(id);
+        // Regra: produto que ja aparece em vendas nao pode ser excluido (protege o historico)
+        long vendas = vendaRepository.countDistinctByItensProdutoId(id);
+        if (vendas > 0) {
+            throw new ExclusaoNaoPermitidaException(
+                    "Produto nao pode ser excluido: ele aparece em " + vendas + " venda(s).");
+        }
         produtoRepository.delete(produto);
         log.info("Produto excluido: id={}", id);
     }
