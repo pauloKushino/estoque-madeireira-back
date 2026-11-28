@@ -11,6 +11,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
@@ -44,38 +49,44 @@ class ClienteServiceTest {
                 "01001-000", "Praca da Se", "Se", "Sao Paulo", "SP");
     }
 
+    private static final Pageable PAGINA = PageRequest.of(0, 10, Sort.by("nome"));
+
     @Test
-    @DisplayName("listar sem filtro (null) busca todos os clientes")
+    @DisplayName("listar sem filtro (null) busca a pagina de todos os clientes")
     void listarSemFiltro() {
-        when(clienteRepository.findAll()).thenReturn(List.of(cliente(1L, "Ana"), cliente(2L, "Bia")));
+        when(clienteRepository.findAll(PAGINA)).thenReturn(
+                new PageImpl<>(List.of(cliente(1L, "Ana"), cliente(2L, "Bia")), PAGINA, 12));
 
-        List<ClienteResponseDTO> resultado = clienteService.listar(null);
+        Page<ClienteResponseDTO> resultado = clienteService.listar(null, PAGINA);
 
-        assertThat(resultado).extracting(ClienteResponseDTO::nome).containsExactly("Ana", "Bia");
-        verify(clienteRepository, never()).findByNomeContainingIgnoreCase(any());
+        assertThat(resultado.getContent()).extracting(ClienteResponseDTO::nome).containsExactly("Ana", "Bia");
+        assertThat(resultado.getTotalElements()).isEqualTo(12);
+        assertThat(resultado.getTotalPages()).isEqualTo(2);
+        verify(clienteRepository, never()).findByNomeContainingIgnoreCase(any(), any());
     }
 
     @Test
     @DisplayName("listar com filtro em branco tambem busca todos")
     void listarComFiltroEmBranco() {
-        when(clienteRepository.findAll()).thenReturn(List.of());
+        when(clienteRepository.findAll(PAGINA)).thenReturn(Page.empty(PAGINA));
 
-        assertThat(clienteService.listar("   ")).isEmpty();
+        assertThat(clienteService.listar("   ", PAGINA)).isEmpty();
 
-        verify(clienteRepository).findAll();
-        verify(clienteRepository, never()).findByNomeContainingIgnoreCase(any());
+        verify(clienteRepository).findAll(PAGINA);
+        verify(clienteRepository, never()).findByNomeContainingIgnoreCase(any(), any());
     }
 
     @Test
-    @DisplayName("listar com nome filtra pelo repositorio")
+    @DisplayName("listar com nome filtra pelo repositorio repassando a paginacao")
     void listarComFiltro() {
-        when(clienteRepository.findByNomeContainingIgnoreCase("an")).thenReturn(List.of(cliente(1L, "Ana")));
+        when(clienteRepository.findByNomeContainingIgnoreCase("an", PAGINA))
+                .thenReturn(new PageImpl<>(List.of(cliente(1L, "Ana")), PAGINA, 1));
 
-        List<ClienteResponseDTO> resultado = clienteService.listar("an");
+        Page<ClienteResponseDTO> resultado = clienteService.listar("an", PAGINA);
 
-        assertThat(resultado).hasSize(1);
-        assertThat(resultado.get(0).id()).isEqualTo(1L);
-        verify(clienteRepository, never()).findAll();
+        assertThat(resultado.getContent()).hasSize(1);
+        assertThat(resultado.getContent().get(0).id()).isEqualTo(1L);
+        verify(clienteRepository, never()).findAll(any(Pageable.class));
     }
 
     @Test

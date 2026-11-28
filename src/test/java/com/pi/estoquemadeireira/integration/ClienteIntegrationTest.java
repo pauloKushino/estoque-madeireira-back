@@ -117,16 +117,40 @@ class ClienteIntegrationTest {
 
         mockMvc.perform(get("/clientes").param("nome", "RUSTICOS FILTRO"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].nome").value("Moveis Rusticos Filtro"));
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].nome").value("Moveis Rusticos Filtro"))
+                .andExpect(jsonPath("$.page.totalElements").value(1));
     }
 
     @Test
     @DisplayName("GET /clientes sem filtro inclui os dados de exemplo da migration V4")
     void listarTodos() throws Exception {
-        mockMvc.perform(get("/clientes"))
+        // size=100 (o maximo) para o cliente de exemplo caber na primeira pagina
+        mockMvc.perform(get("/clientes").param("size", "100"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.nome == 'Construtora Horizonte LTDA')]").exists());
+                .andExpect(jsonPath("$.content[?(@.nome == 'Construtora Horizonte LTDA')]").exists());
+    }
+
+    @Test
+    @DisplayName("GET /clientes?page=&size= divide o resultado filtrado em paginas, em ordem de nome")
+    void listarPaginado() throws Exception {
+        salvarCliente("Paginado Marcenaria B");
+        salvarCliente("Paginado Marcenaria A");
+        salvarCliente("Paginado Marcenaria C");
+
+        mockMvc.perform(get("/clientes").param("nome", "paginado marcenaria").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.content[0].nome").value("Paginado Marcenaria A"))
+                .andExpect(jsonPath("$.content[1].nome").value("Paginado Marcenaria B"))
+                .andExpect(jsonPath("$.page.size").value(2))
+                .andExpect(jsonPath("$.page.totalElements").value(3))
+                .andExpect(jsonPath("$.page.totalPages").value(2));
+
+        mockMvc.perform(get("/clientes").param("nome", "paginado marcenaria")
+                        .param("page", "0").param("size", "2").param("sort", "nome,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].nome").value("Paginado Marcenaria C"));
     }
 
     @Test

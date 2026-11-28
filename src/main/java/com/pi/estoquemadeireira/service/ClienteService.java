@@ -8,10 +8,10 @@ import com.pi.estoquemadeireira.repository.ClienteRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
 
 @Service
 public class ClienteService {
@@ -25,13 +25,11 @@ public class ClienteService {
     }
 
     @Transactional(readOnly = true)
-    public List<ClienteResponseDTO> listar(String nome) {
-        List<Cliente> clientes = (nome == null || nome.isBlank())
-                ? clienteRepository.findAll()
-                : clienteRepository.findByNomeContainingIgnoreCase(nome);
-        return clientes.stream()
-                .map(ClienteMapper::toResponse)
-                .toList();
+    public Page<ClienteResponseDTO> listar(String nome, Pageable pageable) {
+        Page<Cliente> clientes = (nome == null || nome.isBlank())
+                ? clienteRepository.findAll(pageable)
+                : clienteRepository.findByNomeContainingIgnoreCase(nome, pageable);
+        return clientes.map(ClienteMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
