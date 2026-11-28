@@ -24,7 +24,8 @@ public final class ProdutoMapper {
                 produto.getUnidadeMedida(),
                 produto.getQuantidadeEstoque(),
                 produto.getPrecoUnitario(),
-                produto.getEstoqueMinimo()
+                produto.getEstoqueMinimo(),
+                produto.getImagem()
         );
     }
 

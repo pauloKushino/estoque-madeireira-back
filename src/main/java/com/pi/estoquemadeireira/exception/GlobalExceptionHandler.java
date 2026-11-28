@@ -14,6 +14,9 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.LocalDateTime;
@@ -64,6 +67,20 @@ public class GlobalExceptionHandler {
                                                             HttpServletRequest request) {
         return buildResponse(HttpStatus.BAD_REQUEST,
                 "Campo de ordenacao invalido: '" + ex.getPropertyName() + "'", request);
+    }
+
+    // Imagem maior que 2 MB (PIC-22): 413. Dois caminhos levam para ca: a nossa validacao no
+    // ProdutoService e o limite do proprio Spring (spring.servlet.multipart.max-file-size)
+    @ExceptionHandler({ImagemMuitoGrandeException.class, MaxUploadSizeExceededException.class})
+    public ResponseEntity<ApiError> handleArquivoGrande(Exception ex, HttpServletRequest request) {
+        return buildResponse(HttpStatus.CONTENT_TOO_LARGE, "A imagem deve ter no maximo 2 MB", request);
+    }
+
+    // Upload sem o campo "arquivo" ou sem ser multipart/form-data: erro do cliente (400), nao 500
+    @ExceptionHandler({MissingServletRequestPartException.class, MultipartException.class})
+    public ResponseEntity<ApiError> handleUploadInvalido(Exception ex, HttpServletRequest request) {
+        return buildResponse(HttpStatus.BAD_REQUEST,
+                "Envie o arquivo como multipart/form-data, no campo 'arquivo'", request);
     }
 
     @ExceptionHandler(FeignException.class)
