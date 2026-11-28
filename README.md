@@ -51,7 +51,28 @@ Resposta: `{ "token": "...", "expiraEm": 7200, "username": "admin", "nome": "Adm
 curl.exe -s http://localhost:8080/auth/me -H "Authorization: Bearer <TOKEN>"
 ```
 
-Login errado devolve **401**. Variáveis de ambiente: `JWT_SECRET` (mínimo de 32 caracteres; **obrigatório definir em produção**) e `JWT_EXPIRACAO_MINUTOS` (padrão 120).
+Login errado devolve **401**.
+
+### Permissões por perfil
+
+Todas as rotas de negócio exigem token. Sem token (ou com token inválido/expirado), a API devolve **401**. Com token, mas sem o perfil exigido, devolve **403**.
+
+| Endpoint | USER | ADMIN |
+|---|:-:|:-:|
+| `GET` em `/produtos/**`, `/clientes/**`, `/vendas/**` e `/enderecos/{cep}` | ✅ | ✅ |
+| `POST /vendas` (registrar venda) | ✅ | ✅ |
+| `POST`, `PUT` e `DELETE` em `/produtos/**` e `/clientes/**` | ❌ 403 | ✅ |
+| `GET /auth/me` | ✅ | ✅ |
+
+Rotas públicas: `POST /auth/login`, o Swagger (`/swagger-ui.html`, `/v3/api-docs`) e o preflight `OPTIONS` do CORS. As regras ficam em `security/SecurityConfig.java`.
+
+Exemplo: `user` tentando excluir um produto recebe 403.
+
+```powershell
+curl.exe -s -o NUL -w "%{http_code}" -X DELETE http://localhost:8080/produtos/1 -H "Authorization: Bearer <TOKEN_DO_USER>"
+```
+
+Variáveis de ambiente: `JWT_SECRET` (mínimo de 32 caracteres; **obrigatório definir em produção**) e `JWT_EXPIRACAO_MINUTOS` (padrão 120).
 
 ## Testes
 
@@ -78,6 +99,7 @@ Para publicar a API, configure o secret `RAILWAY_TOKEN` e a variável de reposit
 | Módulo | Endpoints |
 |---|---|
 | Autenticação | `POST /auth/login` (público), `GET /auth/me` (exige token) |
+| Permissões | veja [Permissões por perfil](#permissões-por-perfil): cadastro, edição e exclusão só para ADMIN |
 | Produtos | `GET/POST /produtos`, `GET/PUT/DELETE /produtos/{id}`, `GET /produtos/{id}/estoque` |
 | Clientes | `GET/POST /clientes`, `GET/PUT/DELETE /clientes/{id}` (com validação de CPF/CNPJ) |
 | Vendas | `GET /vendas`, `GET /vendas/{id}`, `POST /vendas` (baixa de estoque em transação atômica) |

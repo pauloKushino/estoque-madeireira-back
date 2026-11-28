@@ -131,10 +131,10 @@ class AuthIntegrationTest {
     }
 
     @Test
-    @DisplayName("Rotas de negocio continuam abertas ate o PIC-15 (GET /produtos sem token = 200)")
-    void rotasDeNegocioAindaAbertas() throws Exception {
+    @DisplayName("Rotas de negocio exigem login desde o PIC-15 (GET /produtos sem token = 401)")
+    void rotasDeNegocioExigemLogin() throws Exception {
         mockMvc.perform(get("/produtos"))
-                .andExpect(status().isOk());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
