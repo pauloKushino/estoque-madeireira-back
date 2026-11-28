@@ -35,6 +35,10 @@ public class Produto {
     @Column(name = "estoque_minimo", precision = 12, scale = 3)
     private BigDecimal estoqueMinimo;
 
+    // Nome do arquivo da imagem (ex.: "tabua-pinus.jpg"); o arquivo fica na pasta app.upload.dir
+    @Column(length = 255)
+    private String imagem;
+
     protected Produto() {
     }
 
@@ -99,5 +103,13 @@ public class Produto {
 
     public void setEstoqueMinimo(BigDecimal estoqueMinimo) {
         this.estoqueMinimo = estoqueMinimo;
+    }
+
+    public String getImagem() {
+        return imagem;
+    }
+
+    public void setImagem(String imagem) {
+        this.imagem = imagem;
     }
 }

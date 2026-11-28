@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Imagens enviadas em desenvolvimento (app.upload.dir)
+uploads/
