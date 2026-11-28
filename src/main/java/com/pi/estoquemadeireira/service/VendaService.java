@@ -14,6 +14,8 @@ import com.pi.estoquemadeireira.repository.VendaRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,10 +41,10 @@ public class VendaService {
     }
 
     @Transactional(readOnly = true)
-    public List<VendaResponseDTO> listar() {
-        return vendaRepository.findAll().stream()
-                .map(VendaMapper::toResponse)
-                .toList();
+    public Page<VendaResponseDTO> listar(Pageable pageable) {
+        // O map roda dentro da transacao: os itens (carregados sob demanda) de cada venda da pagina
+        // sao lidos aqui. Sem JOIN FETCH de proposito: com colecao + paginacao o Hibernate paginaria em memoria.
+        return vendaRepository.findAll(pageable).map(VendaMapper::toResponse);
     }
 
     @Transactional(readOnly = true)

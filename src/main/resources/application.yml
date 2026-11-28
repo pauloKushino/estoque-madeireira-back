@@ -12,6 +12,13 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  data:
+    web:
+      pageable:
+        # JSON estavel da Page: { "content": [...], "page": { size, number, totalElements, totalPages } }
+        serialization-mode: via-dto
+        # Pedidos com size maior que isso sao cortados para 100
+        max-page-size: 100
 
 springdoc:
   swagger-ui:

@@ -8,6 +8,10 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -19,8 +23,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/produtos")
@@ -34,9 +36,12 @@ public class ProdutoController {
     }
 
     @GetMapping
-    @Operation(summary = "Lista todos os produtos, com filtro opcional por nome")
-    public List<ProdutoResponseDTO> listar(@RequestParam(required = false) String nome) {
-        return produtoService.listar(nome);
+    @Operation(summary = "Lista os produtos em paginas, com filtro opcional por nome",
+            description = "Padrao: 10 por pagina, ordenado por nome. Ex.: ?page=0&size=5&sort=precoUnitario,desc")
+    public Page<ProdutoResponseDTO> listar(
+            @RequestParam(required = false) String nome,
+            @ParameterObject @PageableDefault(size = 10, sort = "nome") Pageable pageable) {
+        return produtoService.listar(nome, pageable);
     }
 
     @GetMapping("/{id}")
