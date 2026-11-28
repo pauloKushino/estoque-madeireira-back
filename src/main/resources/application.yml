@@ -21,6 +21,10 @@ viacep:
   url: https://viacep.com.br
 
 app:
+  upload:
+    # Pasta onde ficam as imagens dos produtos (so o nome do arquivo vai para o banco).
+    # Em producao (EC2) defina a variavel de ambiente UPLOAD_DIR=/home/ubuntu/uploads.
+    dir: ${UPLOAD_DIR:./uploads}
   cors:
     # Origens (front-ends) que podem chamar a API pelo navegador, separadas por virgula.
     # Em producao defina a variavel de ambiente CORS_ORIGINS com a URL do front publicado.
