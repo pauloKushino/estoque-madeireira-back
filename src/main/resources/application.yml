@@ -21,6 +21,10 @@ viacep:
   url: https://viacep.com.br
 
 app:
+  cors:
+    # Origens (front-ends) que podem chamar a API pelo navegador, separadas por virgula.
+    # Em producao defina a variavel de ambiente CORS_ORIGINS com a URL do front publicado.
+    origins: ${CORS_ORIGINS:http://localhost:4200}
   jwt:
     # Chave que assina o token (HS256). Minimo de 32 caracteres.
     # Em producao SEMPRE defina a variavel de ambiente JWT_SECRET.

@@ -23,10 +23,14 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 // Configuracao do Spring Security com JWT (PIC-14), no modelo do repositorio da aula.
 @Configuration
@@ -42,7 +46,7 @@ public class SecurityConfig {
         http
                 // API REST stateless com token no header -> CSRF nao se aplica
                 .csrf(AbstractHttpConfigurer::disable)
-                // Usa a configuracao de CORS existente (CorsConfig). TODO PIC-16: CORS no SecurityConfig
+                // Liga o CORS usando o bean corsConfigurationSource (definido abaixo)
                 .cors(Customizer.withDefaults())
                 // Sem sessao no servidor: cada requisicao se identifica pelo proprio token
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -71,6 +75,19 @@ public class SecurityConfig {
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
 
         return http.build();
+    }
+
+    // Quais front-ends o navegador deixa chamar a API (origens vem de CORS_ORIGINS)
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource(@Value("${app.cors.origins}") List<String> origens) {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOrigins(origens);
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("*")); // inclui o Authorization com o token
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config); // vale para todas as rotas
+        return source;
     }
 
     // Chave secreta usada para assinar e validar o token (vem de JWT_SECRET)
