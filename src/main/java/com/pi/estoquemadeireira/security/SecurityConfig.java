@@ -46,18 +46,25 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 // Sem sessao no servidor: cada requisicao se identifica pelo proprio token
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // As regras sao lidas de cima para baixo: vale a PRIMEIRA que combinar com a requisicao.
+                // Sem token -> 401 (Unauthorized). Com token, mas sem o perfil exigido -> 403 (Forbidden).
                 .authorizeHttpRequests(auth -> auth
-                        // ---- publicas (PIC-14; demais rotas publicas no PIC-16) ----
+                        // ---- publicas ----
                         .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // preflight do navegador
+                        // Publico provisorio para o Swagger e as paginas de erro continuarem
+                        // funcionando; PIC-16 (Erick) revisa as rotas publicas
+                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/error")
+                        .permitAll()
 
-                        // ---- exigem token (PIC-14) ----
-                        .requestMatchers("/auth/me").authenticated()
+                        // ---- so ADMIN: cadastrar, editar e excluir produtos e clientes (PIC-15) ----
+                        .requestMatchers(HttpMethod.POST, "/produtos/**", "/clientes/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/produtos/**", "/clientes/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/produtos/**", "/clientes/**").hasRole("ADMIN")
 
-                        // ---- por perfil ADMIN/USER: PIC-15 ----
-                        // TODO PIC-15: trocar por authenticated() + regras por perfil
-                        // (junto com o PIC-18, que adapta os testes de integracao existentes)
-                        .anyRequest().permitAll()
+                        // ---- qualquer usuario logado (ADMIN ou USER) ----
+                        // Consultas de produtos, clientes, vendas e CEP, POST /vendas e GET /auth/me
+                        .anyRequest().authenticated()
                 )
                 // Valida o "Authorization: Bearer <token>" em toda requisicao que o enviar
                 .oauth2ResourceServer(oauth -> oauth
