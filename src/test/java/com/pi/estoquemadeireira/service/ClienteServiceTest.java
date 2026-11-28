@@ -3,7 +3,9 @@ package com.pi.estoquemadeireira.service;
 import com.pi.estoquemadeireira.dto.ClienteRequestDTO;
 import com.pi.estoquemadeireira.dto.ClienteResponseDTO;
 import com.pi.estoquemadeireira.entity.Cliente;
+import com.pi.estoquemadeireira.exception.ExclusaoNaoPermitidaException;
 import com.pi.estoquemadeireira.repository.ClienteRepository;
+import com.pi.estoquemadeireira.repository.VendaRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,6 +35,9 @@ class ClienteServiceTest {
 
     @Mock
     private ClienteRepository clienteRepository;
+
+    @Mock
+    private VendaRepository vendaRepository;
 
     @InjectMocks
     private ClienteService clienteService;
@@ -158,6 +163,8 @@ class ClienteServiceTest {
         Cliente existente = cliente(1L, "Ana");
         when(clienteRepository.findById(1L)).thenReturn(Optional.of(existente));
 
+        when(vendaRepository.existsByClienteId(1L)).thenReturn(false);
+
         clienteService.excluir(1L);
 
         verify(clienteRepository).delete(existente);
@@ -171,6 +178,19 @@ class ClienteServiceTest {
         assertThatThrownBy(() -> clienteService.excluir(7L))
                 .isInstanceOf(EntityNotFoundException.class)
                 .hasMessageContaining("id 7");
+
+        verify(clienteRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("excluir cliente com vendas registradas lanca excecao de negocio e nao remove")
+    void excluirComVendas() {
+        when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente(1L, "Ana")));
+        when(vendaRepository.existsByClienteId(1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> clienteService.excluir(1L))
+                .isInstanceOf(ExclusaoNaoPermitidaException.class)
+                .hasMessage("Cliente nao pode ser excluido: ele possui venda(s) registrada(s).");
 
         verify(clienteRepository, never()).delete(any());
     }
