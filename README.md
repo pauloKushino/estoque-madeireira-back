@@ -64,7 +64,7 @@ Todas as rotas de negócio exigem token. Sem token (ou com token inválido/expir
 | `POST`, `PUT` e `DELETE` em `/produtos/**` e `/clientes/**` | ❌ 403 | ✅ |
 | `GET /auth/me` | ✅ | ✅ |
 
-Rotas públicas: `POST /auth/login`, o Swagger (`/swagger-ui.html`, `/v3/api-docs`) e o preflight `OPTIONS` do CORS. As regras ficam em `security/SecurityConfig.java`.
+Rotas públicas: `POST /auth/login`, `GET /health` (responde `{"status":"UP"}`), o Swagger (`/swagger-ui.html`, `/v3/api-docs`) e o preflight `OPTIONS` do CORS. As regras ficam em `security/SecurityConfig.java`.
 
 Exemplo: `user` tentando excluir um produto recebe 403.
 
