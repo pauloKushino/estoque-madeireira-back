@@ -8,8 +8,9 @@ import com.pi.estoquemadeireira.repository.UsuarioRepository;
 import com.pi.estoquemadeireira.security.TokenService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,27 +22,33 @@ public class AuthService {
     // Mesma mensagem para usuario inexistente e senha errada: nao revela quais usernames existem
     static final String CREDENCIAIS_INVALIDAS = "Usuario ou senha invalidos";
 
+    private final AuthenticationManager authenticationManager;
     private final UsuarioRepository usuarioRepository;
-    private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
 
-    public AuthService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder,
+    public AuthService(AuthenticationManager authenticationManager, UsuarioRepository usuarioRepository,
                        TokenService tokenService) {
+        this.authenticationManager = authenticationManager;
         this.usuarioRepository = usuarioRepository;
-        this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
     }
 
     @Transactional(readOnly = true)
     public LoginResponseDTO login(LoginRequestDTO request) {
-        Usuario usuario = usuarioRepository.findByUsername(normalizar(request.username()))
-                .orElseThrow(() -> new BadCredentialsException(CREDENCIAIS_INVALIDAS));
+        String username = normalizar(request.username());
 
-        // Compara a senha digitada com o hash BCrypt salvo no banco
-        if (!passwordEncoder.matches(request.senha(), usuario.getSenha())) {
-            log.warn("Tentativa de login com senha errada para o usuario {}", usuario.getUsername());
+        // Quem confere usuario e senha (BCrypt) e o Spring Security (ver SecurityConfig.authenticationManager)
+        try {
+            authenticationManager.authenticate(
+                    UsernamePasswordAuthenticationToken.unauthenticated(username, request.senha()));
+        } catch (BadCredentialsException ex) {
+            log.warn("Tentativa de login invalida para o usuario {}", username);
             throw new BadCredentialsException(CREDENCIAIS_INVALIDAS);
         }
+
+        // Login ok: busca os dados completos (nome e role) para montar o token e a resposta
+        Usuario usuario = usuarioRepository.findByUsername(username)
+                .orElseThrow(() -> new BadCredentialsException(CREDENCIAIS_INVALIDAS));
 
         log.info("Login realizado: {} ({})", usuario.getUsername(), usuario.getRole());
         return new LoginResponseDTO(tokenService.gerarToken(usuario), tokenService.getExpiracaoSegundos(),

@@ -10,11 +10,14 @@ import com.pi.estoquemadeireira.security.TokenService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 
 import java.util.Optional;
 
@@ -29,10 +32,10 @@ import static org.mockito.Mockito.when;
 class AuthServiceTest {
 
     @Mock
-    private UsuarioRepository usuarioRepository;
+    private AuthenticationManager authenticationManager;
 
     @Mock
-    private PasswordEncoder passwordEncoder;
+    private UsuarioRepository usuarioRepository;
 
     @Mock
     private TokenService tokenService;
@@ -43,10 +46,9 @@ class AuthServiceTest {
     private final Usuario admin = new Usuario("admin", "Administrador", "hash-bcrypt", Role.ADMIN);
 
     @Test
-    @DisplayName("Login com senha certa devolve token e dados do usuario")
+    @DisplayName("Login aceito pelo AuthenticationManager devolve token e dados do usuario")
     void loginValido() {
         when(usuarioRepository.findByUsername("admin")).thenReturn(Optional.of(admin));
-        when(passwordEncoder.matches("admin123", "hash-bcrypt")).thenReturn(true);
         when(tokenService.gerarToken(admin)).thenReturn("token-gerado");
         when(tokenService.getExpiracaoSegundos()).thenReturn(7200L);
 
@@ -57,36 +59,28 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("Username com espacos e maiusculas e normalizado antes da busca")
-    void loginNormalizaUsername() {
+    @DisplayName("Username e normalizado e enviado com a senha ao AuthenticationManager")
+    void loginNormalizaEDelegaAoSpringSecurity() {
         when(usuarioRepository.findByUsername("admin")).thenReturn(Optional.of(admin));
-        when(passwordEncoder.matches("admin123", "hash-bcrypt")).thenReturn(true);
 
         authService.login(new LoginRequestDTO("  ADMIN ", "admin123"));
 
-        verify(usuarioRepository).findByUsername("admin");
+        ArgumentCaptor<Authentication> captor = ArgumentCaptor.forClass(Authentication.class);
+        verify(authenticationManager).authenticate(captor.capture());
+        assertThat(captor.getValue()).isInstanceOf(UsernamePasswordAuthenticationToken.class);
+        assertThat(captor.getValue().getName()).isEqualTo("admin");
+        assertThat(captor.getValue().getCredentials()).isEqualTo("admin123");
     }
 
     @Test
-    @DisplayName("Senha errada gera BadCredentialsException e nao gera token")
-    void loginSenhaErrada() {
-        when(usuarioRepository.findByUsername("admin")).thenReturn(Optional.of(admin));
-        when(passwordEncoder.matches("errada", "hash-bcrypt")).thenReturn(false);
+    @DisplayName("Credenciais recusadas viram 'Usuario ou senha invalidos' e nao geram token")
+    void loginRecusado() {
+        when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("Bad credentials"));
 
         assertThatThrownBy(() -> authService.login(new LoginRequestDTO("admin", "errada")))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessage(AuthService.CREDENCIAIS_INVALIDAS);
         verify(tokenService, never()).gerarToken(any());
-    }
-
-    @Test
-    @DisplayName("Usuario inexistente gera a mesma mensagem da senha errada")
-    void loginUsuarioInexistente() {
-        when(usuarioRepository.findByUsername("fantasma")).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> authService.login(new LoginRequestDTO("fantasma", "qualquer")))
-                .isInstanceOf(BadCredentialsException.class)
-                .hasMessage(AuthService.CREDENCIAIS_INVALIDAS);
     }
 
     @Test
