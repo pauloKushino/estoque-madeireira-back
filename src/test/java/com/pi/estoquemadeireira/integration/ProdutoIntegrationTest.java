@@ -185,6 +185,16 @@ class ProdutoIntegrationTest {
     }
 
     @Test
+    @DisplayName("GET /produtos?sort=campoQueNaoExiste retorna 400 com mensagem clara")
+    void listarComOrdenacaoInvalida() throws Exception {
+        mockMvc.perform(get("/produtos").param("sort", "preco,desc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message", containsString("preco")))
+                .andExpect(jsonPath("$.path").value("/produtos"));
+    }
+
+    @Test
     @DisplayName("GET /produtos?size=5000 e cortado para o limite de 100")
     void listarRespeitaTamanhoMaximo() throws Exception {
         mockMvc.perform(get("/produtos").param("size", "5000"))
