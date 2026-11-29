@@ -251,6 +251,27 @@ class VendaIntegrationTest {
                 .andExpect(jsonPath("$.page.size").value(2));
     }
 
+    @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("USER tambem lista vendas com paginacao: GET /vendas?page=&size= devolve 200 (PIC-24)")
+    void userListaVendasPaginado() throws Exception {
+        mockMvc.perform(get("/vendas").param("page", "0").param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.page.size").value(5))
+                .andExpect(jsonPath("$.page.number").value(0));
+    }
+
+    @Test
+    @DisplayName("GET /vendas?sort=campoQueNaoExiste retorna 400 com mensagem clara (PIC-24)")
+    void listarVendasComOrdenacaoInvalida() throws Exception {
+        mockMvc.perform(get("/vendas").param("sort", "total,desc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Campo de ordenacao invalido: 'total'"))
+                .andExpect(jsonPath("$.path").value("/vendas"));
+    }
+
     private long criarVendaSimples() throws Exception {
         MvcResult result = mockMvc.perform(post("/vendas")
                         .contentType(MediaType.APPLICATION_JSON)
