@@ -158,6 +158,39 @@ Um `sort` com campo inexistente (ex.: `sort=preco`) retorna **400**.
 - Estoque nunca fica negativo (validação no service, trava na entidade e `CHECK` no banco).
 - Preço do item é congelado no momento da venda (`precoUnitarioNoMomento`).
 
+## Produção / variáveis de ambiente
+
+Em produção (AWS EC2), a API roda com o perfil **`prod`** (`SPRING_PROFILES_ACTIVE=prod`). Esse perfil lê o [`application-prod.yml`](src/main/resources/application-prod.yml), que sobrescreve o `application.yml` de desenvolvimento.
+
+Tudo que é sensível vem de variável de ambiente **sem valor padrão**. Se faltar alguma obrigatória, a API **não sobe**. O log mostra `Could not resolve placeholder 'NOME_DA_VARIAVEL'`. O modelo com todas as variáveis está em [`.env.example`](.env.example).
+
+| Variável | Obrigatória | Exemplo na EC2 | Para que serve |
+|---|:-:|---|---|
+| `SPRING_PROFILES_ACTIVE` | ✅ | `prod` | Ativa o `application-prod.yml` |
+| `DB_URL` | ✅ | `jdbc:mysql://localhost:3306/estoque_madeireira?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=America/Sao_Paulo&allowPublicKeyRetrieval=true` | Endereço do MySQL |
+| `DB_USERNAME` | ✅ | usuário do MySQL da EC2 | Usuário do banco |
+| `DB_PASSWORD` | ✅ | senha do MySQL da EC2 | Senha do banco (nada de `root/root` fixo) |
+| `JWT_SECRET` | ✅ | resultado de `openssl rand -base64 48` | Assina o token. Mínimo de 32 caracteres; sem ela, a API não sobe |
+| `CORS_ORIGINS` | ✅ | `http://<IP-da-EC2>` (sem a porta 80) | Front liberado para chamar a API pelo navegador |
+| `UPLOAD_DIR` | ✅ | `/home/ubuntu/uploads` | Pasta das imagens dos produtos (precisa de permissão de escrita) |
+| `JWT_EXPIRACAO_MINUTOS` | — | `120` (padrão) | Validade do token |
+| `PORT` | — | `8080` (padrão) | Porta da API |
+
+O que o perfil `prod` também faz: `ddl-auto: validate` com o Flyway ligado (as migrations criam as tabelas e os usuários `admin`/`user` na primeira subida), o Swagger continua em `/swagger-ui.html` e os logs ficam enxutos (`WARN` nas bibliotecas, `INFO` na aplicação).
+
+Teste local do perfil `prod`, usando o MySQL do `docker compose` (PowerShell):
+
+```powershell
+.\mvnw.cmd package -DskipTests
+$env:SPRING_PROFILES_ACTIVE="prod"; $env:DB_URL="jdbc:mysql://localhost:3306/estoque_madeireira?useSSL=false&allowPublicKeyRetrieval=true"
+$env:DB_USERNAME="root"; $env:DB_PASSWORD="root"; $env:CORS_ORIGINS="http://localhost:4200"; $env:UPLOAD_DIR="./uploads"
+$env:JWT_SECRET="um-segredo-local-qualquer-com-mais-de-32-caracteres"
+java -jar target\estoque-madeireira-0.0.1-SNAPSHOT.jar
+curl.exe http://localhost:8080/health    # {"status":"UP"}
+```
+
+O teste automático `config/ProdProfileTest` confere que essas variáveis não têm padrão e que, sem `JWT_SECRET`, a aplicação não sobe. O serviço systemd e o Apache da EC2 ficam na pasta `deploy/` (PIC-35).
+
 ## Estrutura
 
 ```
