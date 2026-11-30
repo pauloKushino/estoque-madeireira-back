@@ -5,6 +5,8 @@ import com.pi.estoquemadeireira.entity.UnidadeMedida;
 import com.pi.estoquemadeireira.repository.ProdutoRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -136,6 +138,25 @@ class ProdutoImagemUploadIntegrationTest {
 
         assertThat(produtoRepository.findById(produto.getId()).orElseThrow().getImagem()).isNull();
         assertThat(arquivosNaPasta()).isEqualTo(antes); // nada foi gravado
+    }
+
+    // Um mesmo teste roda 2 vezes, uma para cada linha do @CsvSource (PIC-32)
+    @ParameterizedTest(name = "{0} e recusado com 400 e nao grava nada")
+    @CsvSource({
+            "GIF,  foto.gif,  image/gif,        GIF89a-conteudo",
+            "PDF,  doc.pdf,   application/pdf,  %PDF-1.4-conteudo"
+    })
+    @DisplayName("Formatos reais mas nao permitidos (GIF, PDF) retornam 400")
+    void outrosFormatosRecusados(String formato, String nome, String tipo, String conteudo) throws Exception {
+        Produto produto = salvarProduto();
+        long antes = arquivosNaPasta();
+
+        mockMvc.perform(multipart("/produtos/{id}/imagem", produto.getId())
+                        .file(arquivo(nome, tipo, conteudo.getBytes())))
+                .andExpect(status().isBadRequest());
+
+        assertThat(produtoRepository.findById(produto.getId()).orElseThrow().getImagem()).isNull();
+        assertThat(arquivosNaPasta()).isEqualTo(antes);
     }
 
     @Test
