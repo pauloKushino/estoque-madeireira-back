@@ -189,7 +189,7 @@ java -jar target\estoque-madeireira-0.0.1-SNAPSHOT.jar
 curl.exe http://localhost:8080/health    # {"status":"UP"}
 ```
 
-O teste automático `config/ProdProfileTest` confere que essas variáveis não têm padrão e que, sem `JWT_SECRET`, a aplicação não sobe. O serviço systemd e o Apache da EC2 ficam na pasta `deploy/` (PIC-35).
+O teste automático `config/ProdProfileTest` confere que essas variáveis não têm padrão e que, sem `JWT_SECRET`, a aplicação não sobe. O serviço systemd, o modelo das variáveis e o site do Apache da EC2 ficam na pasta [`deploy/`](deploy/README.md), com o passo a passo do deploy.
 
 ## Estrutura
 

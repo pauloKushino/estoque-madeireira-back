@@ -1,0 +1,21 @@
+# Servico systemd da API (copia do que roda na EC2).
+# Destino: /etc/systemd/system/estoque-madeireira.service
+# Passo a passo em deploy/README.md
+
+[Unit]
+Description=API Estoque Madeireira (Spring Boot)
+After=network-online.target mysql.service
+Wants=network-online.target mysql.service
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/app
+EnvironmentFile=/etc/estoque-madeireira.env
+ExecStart=/usr/bin/java -Xms256m -Xmx768m -jar /home/ubuntu/app/estoque-madeireira.jar
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
