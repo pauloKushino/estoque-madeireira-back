@@ -12,6 +12,19 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  servlet:
+    multipart:
+      # Upload de imagem do produto (PIC-22). O padrao do Spring e 1 MB, que recusaria fotos de 2 MB.
+      max-file-size: 2MB
+      # A requisicao inteira (arquivo + cabecalhos das partes) precisa de um pouco mais de folga
+      max-request-size: 3MB
+  data:
+    web:
+      pageable:
+        # JSON estavel da Page: { "content": [...], "page": { size, number, totalElements, totalPages } }
+        serialization-mode: via-dto
+        # Pedidos com size maior que isso sao cortados para 100
+        max-page-size: 100
 
 springdoc:
   swagger-ui:
@@ -19,3 +32,19 @@ springdoc:
 
 viacep:
   url: https://viacep.com.br
+
+app:
+  upload:
+    # Pasta onde ficam as imagens dos produtos (so o nome do arquivo vai para o banco).
+    # Em producao (EC2) defina a variavel de ambiente UPLOAD_DIR=/home/ubuntu/uploads.
+    dir: ${UPLOAD_DIR:./uploads}
+  cors:
+    # Origens (front-ends) que podem chamar a API pelo navegador, separadas por virgula.
+    # Em producao defina a variavel de ambiente CORS_ORIGINS com a URL do front publicado.
+    origins: ${CORS_ORIGINS:http://localhost:4200}
+  jwt:
+    # Chave que assina o token (HS256). Minimo de 32 caracteres.
+    # Em producao SEMPRE defina a variavel de ambiente JWT_SECRET.
+    secret: ${JWT_SECRET:dev-troque-este-segredo-com-pelo-menos-32-caracteres}
+    # Tempo de validade do token, em minutos
+    expiracao-minutos: ${JWT_EXPIRACAO_MINUTOS:120}

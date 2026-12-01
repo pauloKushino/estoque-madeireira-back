@@ -5,7 +5,9 @@ import com.pi.estoquemadeireira.dto.ProdutoRequestDTO;
 import com.pi.estoquemadeireira.dto.ProdutoResponseDTO;
 import com.pi.estoquemadeireira.entity.Produto;
 import com.pi.estoquemadeireira.entity.UnidadeMedida;
+import com.pi.estoquemadeireira.exception.ExclusaoNaoPermitidaException;
 import com.pi.estoquemadeireira.repository.ProdutoRepository;
+import com.pi.estoquemadeireira.repository.VendaRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -13,6 +15,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
@@ -32,6 +39,9 @@ class ProdutoServiceTest {
     @Mock
     private ProdutoRepository produtoRepository;
 
+    @Mock
+    private VendaRepository vendaRepository;
+
     @InjectMocks
     private ProdutoService produtoService;
 
@@ -47,36 +57,43 @@ class ProdutoServiceTest {
                 new BigDecimal("12.50"), new BigDecimal("5"));
     }
 
+    private static final Pageable PAGINA = PageRequest.of(0, 10, Sort.by("nome"));
+
     @Test
-    @DisplayName("listar sem filtro busca todos os produtos")
+    @DisplayName("listar sem filtro busca a pagina de todos os produtos")
     void listarSemFiltro() {
-        when(produtoRepository.findAll()).thenReturn(List.of(produto(1L, "Tabua", "10"), produto(2L, "Viga", "5")));
+        when(produtoRepository.findAll(PAGINA)).thenReturn(
+                new PageImpl<>(List.of(produto(1L, "Tabua", "10"), produto(2L, "Viga", "5")), PAGINA, 25));
 
-        List<ProdutoResponseDTO> resultado = produtoService.listar(null);
+        Page<ProdutoResponseDTO> resultado = produtoService.listar(null, PAGINA);
 
-        assertThat(resultado).extracting(ProdutoResponseDTO::nome).containsExactly("Tabua", "Viga");
-        verify(produtoRepository, never()).findByNomeContainingIgnoreCase(any());
+        assertThat(resultado.getContent()).extracting(ProdutoResponseDTO::nome).containsExactly("Tabua", "Viga");
+        // o total vem do banco (25), nao do tamanho da pagina atual (2)
+        assertThat(resultado.getTotalElements()).isEqualTo(25);
+        assertThat(resultado.getTotalPages()).isEqualTo(3);
+        verify(produtoRepository, never()).findByNomeContainingIgnoreCase(any(), any());
     }
 
     @Test
     @DisplayName("listar com filtro em branco busca todos")
     void listarComFiltroEmBranco() {
-        when(produtoRepository.findAll()).thenReturn(List.of());
+        when(produtoRepository.findAll(PAGINA)).thenReturn(Page.empty(PAGINA));
 
-        assertThat(produtoService.listar("")).isEmpty();
+        assertThat(produtoService.listar("", PAGINA)).isEmpty();
 
-        verify(produtoRepository).findAll();
+        verify(produtoRepository).findAll(PAGINA);
     }
 
     @Test
-    @DisplayName("listar com nome usa a busca por nome")
+    @DisplayName("listar com nome usa a busca por nome repassando a paginacao")
     void listarComFiltro() {
-        when(produtoRepository.findByNomeContainingIgnoreCase("tab")).thenReturn(List.of(produto(1L, "Tabua", "10")));
+        when(produtoRepository.findByNomeContainingIgnoreCase("tab", PAGINA))
+                .thenReturn(new PageImpl<>(List.of(produto(1L, "Tabua", "10")), PAGINA, 1));
 
-        List<ProdutoResponseDTO> resultado = produtoService.listar("tab");
+        Page<ProdutoResponseDTO> resultado = produtoService.listar("tab", PAGINA);
 
-        assertThat(resultado).hasSize(1);
-        verify(produtoRepository, never()).findAll();
+        assertThat(resultado.getContent()).hasSize(1);
+        verify(produtoRepository, never()).findAll(any(Pageable.class));
     }
 
     @Test
@@ -170,6 +187,8 @@ class ProdutoServiceTest {
         Produto existente = produto(1L, "Tabua", "10");
         when(produtoRepository.findById(1L)).thenReturn(Optional.of(existente));
 
+        when(vendaRepository.countDistinctByItensProdutoId(1L)).thenReturn(0L);
+
         produtoService.excluir(1L);
 
         verify(produtoRepository).delete(existente);
@@ -182,6 +201,19 @@ class ProdutoServiceTest {
 
         assertThatThrownBy(() -> produtoService.excluir(1L))
                 .isInstanceOf(EntityNotFoundException.class);
+
+        verify(produtoRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("excluir produto que aparece em vendas lanca excecao de negocio e nao remove")
+    void excluirComVendas() {
+        when(produtoRepository.findById(1L)).thenReturn(Optional.of(produto(1L, "Tabua", "10")));
+        when(vendaRepository.countDistinctByItensProdutoId(1L)).thenReturn(2L);
+
+        assertThatThrownBy(() -> produtoService.excluir(1L))
+                .isInstanceOf(ExclusaoNaoPermitidaException.class)
+                .hasMessage("Produto nao pode ser excluido: ele aparece em 2 venda(s).");
 
         verify(produtoRepository, never()).delete(any());
     }

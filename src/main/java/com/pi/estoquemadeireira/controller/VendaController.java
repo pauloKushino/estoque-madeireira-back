@@ -7,6 +7,12 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.SortDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,8 +21,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/vendas")
@@ -30,9 +34,16 @@ public class VendaController {
     }
 
     @GetMapping
-    @Operation(summary = "Lista todas as vendas")
-    public List<VendaResponseDTO> listar() {
-        return vendaService.listar();
+    @Operation(summary = "Lista as vendas em paginas, das mais recentes para as mais antigas",
+            description = "Padrao: 10 por pagina, ordenado por dataVenda decrescente. Ex.: ?page=0&size=5")
+    public Page<VendaResponseDTO> listar(
+            // Desempate pelo id: duas vendas no mesmo instante sempre saem na mesma ordem
+            @ParameterObject @PageableDefault(size = 10)
+            @SortDefault.SortDefaults({
+                    @SortDefault(sort = "dataVenda", direction = Sort.Direction.DESC),
+                    @SortDefault(sort = "id", direction = Sort.Direction.DESC)
+            }) Pageable pageable) {
+        return vendaService.listar(pageable);
     }
 
     @GetMapping("/{id}")

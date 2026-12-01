@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -26,6 +27,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+// Os testes daqui focam na regra de negocio: rodam como um ADMIN logado (PIC-15).
+// As regras de acesso por perfil (401/403) ficam no AutorizacaoPerfilIntegrationTest.
+@WithMockUser(roles = "ADMIN")
 class ClienteIntegrationTest {
 
     @Autowired
@@ -113,16 +117,82 @@ class ClienteIntegrationTest {
 
         mockMvc.perform(get("/clientes").param("nome", "RUSTICOS FILTRO"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].nome").value("Moveis Rusticos Filtro"));
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].nome").value("Moveis Rusticos Filtro"))
+                .andExpect(jsonPath("$.page.totalElements").value(1));
     }
 
     @Test
     @DisplayName("GET /clientes sem filtro inclui os dados de exemplo da migration V4")
     void listarTodos() throws Exception {
-        mockMvc.perform(get("/clientes"))
+        // size=100 (o maximo) para o cliente de exemplo caber na primeira pagina
+        mockMvc.perform(get("/clientes").param("size", "100"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.nome == 'Construtora Horizonte LTDA')]").exists());
+                .andExpect(jsonPath("$.content[?(@.nome == 'Construtora Horizonte LTDA')]").exists());
+    }
+
+    @Test
+    @DisplayName("GET /clientes?page=&size= divide o resultado filtrado em paginas, em ordem de nome")
+    void listarPaginado() throws Exception {
+        salvarCliente("Paginado Marcenaria B");
+        salvarCliente("Paginado Marcenaria A");
+        salvarCliente("Paginado Marcenaria C");
+
+        mockMvc.perform(get("/clientes").param("nome", "paginado marcenaria").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.content[0].nome").value("Paginado Marcenaria A"))
+                .andExpect(jsonPath("$.content[1].nome").value("Paginado Marcenaria B"))
+                .andExpect(jsonPath("$.page.size").value(2))
+                .andExpect(jsonPath("$.page.totalElements").value(3))
+                .andExpect(jsonPath("$.page.totalPages").value(2));
+
+        mockMvc.perform(get("/clientes").param("nome", "paginado marcenaria")
+                        .param("page", "0").param("size", "2").param("sort", "nome,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].nome").value("Paginado Marcenaria C"));
+    }
+
+    @Test
+    @DisplayName("GET /clientes sem page, size e sort usa 10 por pagina, pagina 0 e ordem por nome (PIC-24)")
+    void listarPaginaPadrao() throws Exception {
+        salvarCliente("Padrao Serraria Z");
+        salvarCliente("Padrao Serraria A");
+
+        // So o filtro: o resto vem do @PageableDefault(size = 10, sort = "nome")
+        mockMvc.perform(get("/clientes").param("nome", "padrao serraria"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.size").value(10))
+                .andExpect(jsonPath("$.page.number").value(0))
+                .andExpect(jsonPath("$.page.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].nome").value("Padrao Serraria A"))
+                .andExpect(jsonPath("$.content[1].nome").value("Padrao Serraria Z"));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("USER tambem lista clientes com paginacao: GET /clientes?page=&size= devolve 200 (PIC-24)")
+    void userListaClientesPaginado() throws Exception {
+        salvarCliente("Usuario Comum Lista A");
+        salvarCliente("Usuario Comum Lista B");
+
+        mockMvc.perform(get("/clientes").param("nome", "usuario comum lista")
+                        .param("page", "1").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].nome").value("Usuario Comum Lista B"))
+                .andExpect(jsonPath("$.page.number").value(1))
+                .andExpect(jsonPath("$.page.totalElements").value(2));
+    }
+
+    @Test
+    @DisplayName("GET /clientes?sort=campoQueNaoExiste retorna 400 com mensagem clara (PIC-24)")
+    void listarComOrdenacaoInvalida() throws Exception {
+        mockMvc.perform(get("/clientes").param("sort", "razaoSocial"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Campo de ordenacao invalido: 'razaoSocial'"))
+                .andExpect(jsonPath("$.path").value("/clientes"));
     }
 
     @Test

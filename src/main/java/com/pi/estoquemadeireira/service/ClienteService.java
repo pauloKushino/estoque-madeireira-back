@@ -4,14 +4,16 @@ import com.pi.estoquemadeireira.dto.ClienteMapper;
 import com.pi.estoquemadeireira.dto.ClienteRequestDTO;
 import com.pi.estoquemadeireira.dto.ClienteResponseDTO;
 import com.pi.estoquemadeireira.entity.Cliente;
+import com.pi.estoquemadeireira.exception.ExclusaoNaoPermitidaException;
 import com.pi.estoquemadeireira.repository.ClienteRepository;
+import com.pi.estoquemadeireira.repository.VendaRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
 
 @Service
 public class ClienteService {
@@ -19,19 +21,19 @@ public class ClienteService {
     private static final Logger log = LoggerFactory.getLogger(ClienteService.class);
 
     private final ClienteRepository clienteRepository;
+    private final VendaRepository vendaRepository;
 
-    public ClienteService(ClienteRepository clienteRepository) {
+    public ClienteService(ClienteRepository clienteRepository, VendaRepository vendaRepository) {
         this.clienteRepository = clienteRepository;
+        this.vendaRepository = vendaRepository;
     }
 
     @Transactional(readOnly = true)
-    public List<ClienteResponseDTO> listar(String nome) {
-        List<Cliente> clientes = (nome == null || nome.isBlank())
-                ? clienteRepository.findAll()
-                : clienteRepository.findByNomeContainingIgnoreCase(nome);
-        return clientes.stream()
-                .map(ClienteMapper::toResponse)
-                .toList();
+    public Page<ClienteResponseDTO> listar(String nome, Pageable pageable) {
+        Page<Cliente> clientes = (nome == null || nome.isBlank())
+                ? clienteRepository.findAll(pageable)
+                : clienteRepository.findByNomeContainingIgnoreCase(nome, pageable);
+        return clientes.map(ClienteMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -58,6 +60,11 @@ public class ClienteService {
     @Transactional
     public void excluir(Long id) {
         Cliente cliente = buscarEntidade(id);
+        // Regra: cliente com vendas registradas nao pode ser excluido (protege o historico)
+        if (vendaRepository.existsByClienteId(id)) {
+            throw new ExclusaoNaoPermitidaException(
+                    "Cliente nao pode ser excluido: ele possui venda(s) registrada(s).");
+        }
         clienteRepository.delete(cliente);
         log.info("Cliente excluido: id={}", id);
     }

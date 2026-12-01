@@ -31,3 +31,11 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Imagens enviadas em desenvolvimento (app.upload.dir)
+uploads/
+
+# Variaveis de ambiente com valores reais (o modelo versionado e o .env.example)
+.env
+*.env
+!.env.example

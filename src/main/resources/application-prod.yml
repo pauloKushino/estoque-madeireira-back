@@ -1,0 +1,49 @@
+# ===== Perfil de producao (AWS EC2), ativado com SPRING_PROFILES_ACTIVE=prod =====
+# Este arquivo so SOBRESCREVE o que muda por ambiente; o resto vem do application.yml.
+# Tudo que e sensivel vem de variavel de ambiente SEM valor padrao: se faltar alguma,
+# o Spring nao consegue resolver o ${...} e a API NAO sobe (de proposito).
+# Lista completa das variaveis: README, secao "Producao / variaveis de ambiente", e .env.example.
+
+server:
+  port: ${PORT:8080}
+
+spring:
+  datasource:
+    # Ex.: jdbc:mysql://localhost:3306/estoque_madeireira?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=America/Sao_Paulo&allowPublicKeyRetrieval=true
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    show-sql: false
+    hibernate:
+      # O schema vem SO das migrations do Flyway; o Hibernate apenas confere
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+# Swagger continua ligado em producao (pedido do professor para a avaliacao)
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
+app:
+  upload:
+    # Na EC2: /home/ubuntu/uploads (o usuario que roda a API precisa poder escrever)
+    dir: ${UPLOAD_DIR}
+  cors:
+    # Na EC2: http://<IP-da-EC2> (sem a porta 80). Varias origens: separe por virgula.
+    origins: ${CORS_ORIGINS}
+  jwt:
+    # Minimo de 32 caracteres. Gere com: openssl rand -base64 48
+    secret: ${JWT_SECRET}
+    expiracao-minutos: ${JWT_EXPIRACAO_MINUTOS:120}
+
+# Logs enxutos: so avisos/erros das bibliotecas e INFO da nossa aplicacao
+logging:
+  level:
+    root: WARN
+    com.pi.estoquemadeireira: INFO
+    org.springframework.boot.tomcat: INFO
+    org.flywaydb: INFO

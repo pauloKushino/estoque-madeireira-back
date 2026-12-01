@@ -18,6 +18,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
@@ -66,16 +71,21 @@ class VendaServiceTest {
     }
 
     @Test
-    @DisplayName("listar devolve todas as vendas mapeadas")
+    @DisplayName("listar devolve a pagina de vendas mapeadas, com os itens")
     void listar() {
         Produto tabua = produto(1L, "Tabua", "10", "100.00");
-        when(vendaRepository.findAll()).thenReturn(List.of(vendaComItem(1L, tabua), vendaComItem(2L, tabua)));
+        Pageable pagina = PageRequest.of(0, 2, Sort.by(Sort.Direction.DESC, "dataVenda"));
+        when(vendaRepository.findAll(pagina)).thenReturn(
+                new PageImpl<>(List.of(vendaComItem(2L, tabua), vendaComItem(1L, tabua)), pagina, 5));
 
-        List<VendaResponseDTO> resultado = vendaService.listar();
+        Page<VendaResponseDTO> resultado = vendaService.listar(pagina);
 
-        assertThat(resultado).hasSize(2);
-        assertThat(resultado.get(0).itens()).hasSize(1);
-        assertThat(resultado.get(0).valorTotal()).isEqualByComparingTo("200.00");
+        assertThat(resultado.getContent()).hasSize(2);
+        assertThat(resultado.getContent().get(0).id()).isEqualTo(2L);
+        assertThat(resultado.getContent().get(0).itens()).hasSize(1);
+        assertThat(resultado.getContent().get(0).valorTotal()).isEqualByComparingTo("200.00");
+        assertThat(resultado.getTotalElements()).isEqualTo(5);
+        assertThat(resultado.getTotalPages()).isEqualTo(3);
     }
 
     @Test

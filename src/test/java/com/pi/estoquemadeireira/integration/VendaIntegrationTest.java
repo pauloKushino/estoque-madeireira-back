@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -45,6 +46,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+// Os testes daqui focam na regra de negocio: rodam como um ADMIN logado (PIC-15).
+// As regras de acesso por perfil (401/403) ficam no AutorizacaoPerfilIntegrationTest.
+@WithMockUser(roles = "ADMIN")
 class VendaIntegrationTest {
 
     @Autowired
@@ -224,11 +228,57 @@ class VendaIntegrationTest {
 
         mockMvc.perform(get("/vendas"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.clienteId == %d)]".formatted(cliente.getId())).exists());
+                .andExpect(jsonPath("$.content[?(@.clienteId == %d)]".formatted(cliente.getId())).exists())
+                .andExpect(jsonPath("$.page.size").value(10))
+                .andExpect(jsonPath("$.page.totalElements").isNumber());
 
         mockMvc.perform(get("/vendas/{id}", 999_999))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Venda nao encontrada: id 999999"));
+    }
+
+    @Test
+    @DisplayName("GET /vendas sem sort traz as vendas mais recentes primeiro")
+    void listarVendasMaisRecentesPrimeiro() throws Exception {
+        long primeira = criarVendaSimples();
+        long segunda = criarVendaSimples();
+
+        mockMvc.perform(get("/vendas").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.content[0].id").value(segunda))
+                .andExpect(jsonPath("$.content[1].id").value(primeira))
+                .andExpect(jsonPath("$.page.size").value(2));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("USER tambem lista vendas com paginacao: GET /vendas?page=&size= devolve 200 (PIC-24)")
+    void userListaVendasPaginado() throws Exception {
+        mockMvc.perform(get("/vendas").param("page", "0").param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.page.size").value(5))
+                .andExpect(jsonPath("$.page.number").value(0));
+    }
+
+    @Test
+    @DisplayName("GET /vendas?sort=campoQueNaoExiste retorna 400 com mensagem clara (PIC-24)")
+    void listarVendasComOrdenacaoInvalida() throws Exception {
+        mockMvc.perform(get("/vendas").param("sort", "total,desc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Campo de ordenacao invalido: 'total'"))
+                .andExpect(jsonPath("$.path").value("/vendas"));
+    }
+
+    private long criarVendaSimples() throws Exception {
+        MvcResult result = mockMvc.perform(post("/vendas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(vendaJson(cliente.getId(), tabua.getId(), "1", ripa.getId(), "1")))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.id")).longValue();
     }
 
     @Test
